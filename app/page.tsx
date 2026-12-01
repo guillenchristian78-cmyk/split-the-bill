@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import ThemeToggle from "./ThemeToggle";
 
 type Person = { id: number; name: string };
 type Item = { id: number; name: string; price: string; sharedBy: number[] };
@@ -128,8 +129,11 @@ export default function Home() {
   return (
     <main>
       <header>
-        <h1>Split the Bill</h1>
-        <p>Enter the bill, add who&apos;s paying, and see what everyone owes.</p>
+        <div>
+          <h1>Split the Bill</h1>
+          <p>Enter the bill, add who&apos;s paying, and see what everyone owes.</p>
+        </div>
+        <ThemeToggle />
       </header>
 
       <section className="card">
