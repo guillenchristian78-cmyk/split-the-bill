@@ -1,14 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import ThemeToggle from "./ThemeToggle";
+import { money, supabase } from "@/lib/supabase";
+import { useRequireSession } from "./AuthProvider";
+import AppHeader from "./AppHeader";
 
 type Person = { id: number; name: string };
 type Item = { id: number; name: string; price: string; sharedBy: number[] };
 type Mode = "even" | "items";
-
-const money = (cents: number) =>
-  (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
 
 const toCents = (v: string) => {
   const n = parseFloat(v);
@@ -32,7 +31,10 @@ function allocate(total: number, weights: number[]): number[] {
 let nextId = 100;
 const newId = () => nextId++;
 
+type SaveStatus = { kind: "idle" | "saving" | "saved" | "error"; message?: string };
+
 export default function Home() {
+  const { ready } = useRequireSession();
   const [mode, setMode] = useState<Mode>("even");
   const [people, setPeople] = useState<Person[]>([
     { id: 1, name: "Person 1" },
@@ -44,6 +46,8 @@ export default function Home() {
   ]);
   const [tax, setTax] = useState("");
   const [tipPct, setTipPct] = useState("18");
+  const [splitTitle, setSplitTitle] = useState("");
+  const [save, setSave] = useState<SaveStatus>({ kind: "idle" });
 
   /* ---------- people ---------- */
   const addPerson = () => {
@@ -119,22 +123,66 @@ export default function Home() {
     return { rows, sub, taxCents, tipCents, total: sub + taxCents + tipCents, unassigned, n };
   }, [mode, people, subtotal, items, tax, tipPct]);
 
+  const saveSplit = async () => {
+    setSave({ kind: "saving" });
+    const pct = parseFloat(tipPct);
+    const nameOf = (id: number) => people.find((p) => p.id === id)?.name || "Unnamed";
+    const { error } = await supabase.from("splits").insert({
+      title: splitTitle.trim() || null,
+      mode,
+      subtotal_cents: result.sub,
+      tax_cents: result.taxCents,
+      tip_percent: Number.isFinite(pct) && pct > 0 ? pct : 0,
+      tip_cents: result.tipCents,
+      total_cents: result.total,
+      people: result.rows.map((r) => ({
+        name: r.name || "Unnamed",
+        food: r.sub,
+        tax: r.tax,
+        tip: r.tip,
+        total: r.total,
+      })),
+      items:
+        mode === "items"
+          ? items
+              .filter((it) => toCents(it.price) > 0)
+              .map((it) => ({
+                name: it.name.trim() || "Item",
+                price: toCents(it.price),
+                sharedBy: it.sharedBy.map(nameOf),
+              }))
+          : null,
+    });
+    setSave(
+      error
+        ? { kind: "error", message: `Couldn't save: ${error.message}` }
+        : { kind: "saved", message: "Saved to your history." },
+    );
+  };
+
   const reset = () => {
+    setSplitTitle("");
+    setSave({ kind: "idle" });
     setSubtotal("");
     setItems([{ id: newId(), name: "", price: "", sharedBy: people.map((p) => p.id) }]);
     setTax("");
     setTipPct("18");
   };
 
+  if (!ready) {
+    return (
+      <main>
+        <p className="hint">Loading…</p>
+      </main>
+    );
+  }
+
   return (
     <main>
-      <header>
-        <div>
-          <h1>Split the Bill</h1>
-          <p>Enter the bill, add who&apos;s paying, and see what everyone owes.</p>
-        </div>
-        <ThemeToggle />
-      </header>
+      <AppHeader
+        title="Split the Bill"
+        subtitle="Enter the bill, add who's paying, and see what everyone owes."
+      />
 
       <section className="card">
         <h2>How to split</h2>
@@ -336,9 +384,40 @@ export default function Home() {
           Tax and tip are shared in proportion to what each person ordered. Any leftover pennies
           are handed out so the amounts add up to the exact total.
         </p>
-        <div className="row" style={{ marginTop: 14 }}>
+        <div className="save-row">
+          <div className="grow">
+            <label htmlFor="split-title">Name this split (optional)</label>
+            <input
+              id="split-title"
+              type="text"
+              placeholder="e.g. Friday dinner"
+              value={splitTitle}
+              onChange={(e) => {
+                setSplitTitle(e.target.value);
+                if (save.kind !== "saving") setSave({ kind: "idle" });
+              }}
+            />
+          </div>
+          <button
+            className="primary"
+            onClick={saveSplit}
+            disabled={result.total <= 0 || save.kind === "saving"}
+          >
+            {save.kind === "saving" ? "Saving…" : "Save"}
+          </button>
           <button onClick={reset}>Clear bill</button>
         </div>
+        {result.total <= 0 && <p className="hint">Enter an amount to save this split.</p>}
+        {save.kind === "saved" && (
+          <p className="ok" role="status">
+            {save.message}
+          </p>
+        )}
+        {save.kind === "error" && (
+          <p className="warn" role="alert">
+            {save.message}
+          </p>
+        )}
       </section>
     </main>
   );

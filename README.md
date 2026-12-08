@@ -1,36 +1,51 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Split the Bill
 
-## Getting Started
+A simple bill splitter built with Next.js and Supabase.
 
-First, run the development server:
+- Split a bill **evenly** or **by item**, with tax and a tip percentage shared in proportion to what each person ordered
+- **Log in** with email and password (no email confirmation)
+- **Save** a split and see it later on the **History** page
+- Light and dark mode
+
+## Setup
+
+### 1. Create a Supabase project
+
+Sign in at [supabase.com](https://supabase.com) and create a new project (the free plan is fine).
+
+### 2. Create the database table
+
+In the Supabase dashboard, open **SQL Editor → New query**, paste the contents of
+[`supabase/schema.sql`](supabase/schema.sql), and press **Run**.
+
+This creates a `splits` table with Row Level Security turned on, so each user can only see,
+add and delete their own splits.
+
+### 3. Turn off email confirmation
+
+Go to **Authentication → Sign In / Providers → Email** and switch off **Confirm email**, then save.
+New accounts can then log in straight away.
+
+### 4. Add your keys
+
+Copy the example env file:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.local.example .env.local
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Fill in both values from **Project Settings → API** (or the **Connect** button):
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- `NEXT_PUBLIC_SUPABASE_URL`: the project URL
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`: the **anon** / **publishable** key. Never use the `service_role` or secret key here.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+`.env.local` is git-ignored, so your keys stay out of the repo.
 
-## Learn More
+### 5. Run it
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm install
+npm run dev
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Then open [http://localhost:3000](http://localhost:3000), create an account, and start splitting.
